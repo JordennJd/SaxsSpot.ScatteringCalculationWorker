@@ -1,0 +1,11 @@
+nanosystem-service:
+  use-mock: false
+  base-url: http://localhost:5062/api
+  api-key: TODO
+  timeout: 5
+  retry-count: 1
+
+kafka:
+  brokers: ["localhost:9092"]
+  group: "scattering-calculation"
+  topic: "scattering.parallelepiped.calculate"
