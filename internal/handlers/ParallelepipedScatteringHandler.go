@@ -7,20 +7,32 @@ import (
 	"SaxsSpot.ScatteringCalculationWorker/internal/workers"
 	"context"
 	"encoding/json"
-	"fmt"
 	"log"
 )
 import "github.com/segmentio/kafka-go"
 
-func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, context context.Context) {
+func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, context context.Context,
+	result chan *models.ScatteringResult) {
 	r := kafka.NewReader(kafka.ReaderConfig{
 		Brokers:  config.Brokers,
 		GroupID:  config.GroupID,
 		Topic:    config.Topic,
 		MaxBytes: 10e6, // 10MB
+		Logger: kafka.LoggerFunc(func(msg string, args ...interface{}) {
+			log.Printf("KAFKA: "+msg, args...)
+		}),
+		ErrorLogger: kafka.LoggerFunc(func(msg string, args ...interface{}) {
+			log.Printf("KAFKA-ERROR: "+msg, args...)
+		}),
 	})
 	req, res := worker(context)
 
+	defer func() {
+		log.Println("CalculateParallelepipedScatteringHandler shut down")
+		if err := r.Close(); err != nil {
+			log.Printf("failed to close kafka writer: %v", err)
+		}
+	}()
 	go func() {
 		<-context.Done()
 		if err := r.Close(); err != nil {
@@ -29,13 +41,13 @@ func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, conte
 	}()
 
 	for {
-		m, err := r.FetchMessage(context)
+		m, err := r.ReadMessage(context)
 		if err != nil {
 			log.Println(err)
 			break
 		}
 		log.Println("received message: ", string(m.Key), "at ", m.Topic)
-		message := models.CalculateScatteringRequest{}
+		message := models.CalculateScatteringRequest{RequestID: string(m.Key)}
 		err = json.Unmarshal(m.Value, &message)
 
 		if err != nil {
@@ -44,19 +56,12 @@ func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, conte
 		}
 
 		req <- message
-		result := <-res
-		err = r.CommitMessages(context, m)
+		result <- <-res
 		if err != nil {
 			log.Println(err)
 		} else {
 			log.Println("message proceed", string(m.Key), "at ", m.Topic)
-			fmt.Println(result)
 		}
-
-	}
-
-	if err := r.Close(); err != nil {
-		log.Fatal("failed to close reader:", err)
 	}
 }
 

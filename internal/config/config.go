@@ -52,9 +52,11 @@ func GetKafkaOptions() (*KafkaOptions, error) {
 	}
 
 	opts := &KafkaOptions{
-		Brokers: config.GetStringSlice("brokers"),
-		GroupID: config.GetString("group"),
-		Topic:   config.GetString("topic"),
+		Brokers:     config.GetStringSlice("brokers"),
+		GroupID:     config.GetString("group"),
+		Topic:       config.GetString("topic"),
+		ResultTopic: config.GetString("result-topic"),
+
 		//AutoOffsetReset: config.GetString("auto-offset-reset"),
 	}
 

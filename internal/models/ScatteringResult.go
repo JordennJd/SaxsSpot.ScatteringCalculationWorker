@@ -1,6 +1,11 @@
 package models
 
 type ScatteringResult struct {
-	Result map[float32]float32 `json:"result"`
-	Err    error
+	Request CalculateScatteringRequest `json:"request"`
+	Result  []IntensityResult          `json:"result"`
+}
+
+type IntensityResult struct {
+	QVector   float32 `json:"qVector"`
+	Intensity float32 `json:"intensity"`
 }

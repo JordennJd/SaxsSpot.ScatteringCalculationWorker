@@ -9,3 +9,5 @@ kafka:
   brokers: ["localhost:9092"]
   group: "scattering-calculation"
   topic: "scattering.parallelepiped.calculate"
+  result-topic: "scattering.parallelepiped.calculate.result"
+

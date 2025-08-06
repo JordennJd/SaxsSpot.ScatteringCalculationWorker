@@ -6,6 +6,7 @@ import (
 )
 
 type CalculateScatteringRequest struct {
+	RequestID                  string                 `json:"requestId"`
 	QVectorSpaceParameters     models.SpaceParameters `json:"qVectorSpaceParameters"`
 	ThetaVectorSpaceParameters models.SpaceParameters `json:"thetaVectorSpaceParameters"`
 	PhiVectorSpaceParameters   models.SpaceParameters `json:"phiVectorSpaceParameters"`
