@@ -35,7 +35,10 @@ func StartResultProducer(config *config.KafkaOptions, results chan *models.Scatt
 
 	for {
 		select {
-		case result := <-results:
+		case result, ok := <-results:
+			if !ok {
+				return
+			}
 			value, err := json.Marshal(result)
 			if err != nil {
 				log.Printf("failed to marshal result: %v", err)

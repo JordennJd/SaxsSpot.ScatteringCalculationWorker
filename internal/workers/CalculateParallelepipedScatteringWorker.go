@@ -9,6 +9,7 @@ import (
 	"github.com/chewxy/math32"
 	"log"
 	"runtime/debug"
+	"sync"
 )
 
 type CalculateParallelepipedScatteringWorker struct {
@@ -54,12 +55,12 @@ func (w *CalculateParallelepipedScatteringWorker) Start() {
 	}
 }
 
-func (w *CalculateParallelepipedScatteringWorker) handle(request models.CalculateScatteringRequest) (result *models.ScatteringResult, error error) {
+func (w *CalculateParallelepipedScatteringWorker) handle(request models.CalculateScatteringRequest) (result *models.ScatteringResult, errorResult error) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Printf("panic: %v\nStack trace: %s", r, debug.Stack())
 			err := fmt.Errorf("internal space error: %v", r)
-			error = err
+			errorResult = err
 		}
 	}()
 
@@ -85,40 +86,68 @@ func (w *CalculateParallelepipedScatteringWorker) handle(request models.Calculat
 		return nil, err
 	}
 
-	resultMap := make([]models.IntensityResult, len(spacedQ))
+	var results []models.IntensityResult
+	ch := make(chan models.IntensityResult)
+	errCh := make(chan error)
+
+	wg := &sync.WaitGroup{}
 
 	for idx, q := range spacedQ {
-		sum := float32(0.0)
-		for _, theta := range spacedTheta {
-			for _, phi := range spacedPhi {
-				qVector := getScatVector(q, theta, phi)
-				realPart := float32(0.0)
-				imaginePart := float32(0.0)
-				for _, amplitude := range systemParameters.Amplitudes {
-					dotProduct, err := pkg.DotProduct(qVector, amplitude.Vector)
-					if err != nil {
-						return nil, err
+		wg.Add(1)
+		go func(idx int, q float32) {
+			defer wg.Done()
+			sum := float32(0.0)
+			for _, theta := range spacedTheta {
+				for _, phi := range spacedPhi {
+					qVector := getScatVector(q, theta, phi)
+					realPart := float32(0.0)
+					imaginePart := float32(0.0)
+					for _, amplitude := range systemParameters.Amplitudes {
+						dotProduct, err := pkg.DotProduct(qVector, amplitude.Vector)
+						if err != nil {
+							errCh <- err
+						}
+
+						realPart = realPart + amplitude.Value*math32.Cos(dotProduct)
+						imaginePart = imaginePart + amplitude.Value*math32.Sin(dotProduct)
 					}
-					realPart = realPart + amplitude.Value*math32.Cos(dotProduct)
-					imaginePart = imaginePart + amplitude.Value*math32.Sin(dotProduct)
+
+					realPart = realPart - systemParameters.ParticleVolumeSum*
+						pkg.Sinc(qVector[0]*systemParameters.SystemSize)*
+						pkg.Sinc(qVector[1]*systemParameters.SystemSize)*
+						pkg.Sinc(qVector[2]*systemParameters.SystemSize)
+
+					sum = sum + math32.Pow(realPart, 2) + math32.Pow(imaginePart, 2)
 				}
-
-				realPart = realPart - systemParameters.ParticleVolumeSum*
-					pkg.Sinc(qVector[0]*systemParameters.SystemSize)*
-					pkg.Sinc(qVector[1]*systemParameters.SystemSize)*
-					pkg.Sinc(qVector[2]*systemParameters.SystemSize)
-
-				sum = sum + math32.Pow(realPart, 2) + math32.Pow(imaginePart, 2)
 			}
-		}
-		i := sum / (float32(spacedThetaLen * spacedPhiLen)) / (systemParameters.ParticleVolumeSum * systemParameters.ParticleVolumeSum)
-		resultMap[idx] = models.IntensityResult{QVector: q, Intensity: i}
-
+			i := sum / (float32(spacedThetaLen * spacedPhiLen)) / (systemParameters.ParticleVolumeSum * systemParameters.ParticleVolumeSum)
+			ch <- models.IntensityResult{QVector: q, Intensity: i}
+		}(idx, q)
 	}
 
-	return &models.ScatteringResult{Request: request, Result: resultMap}, nil
-}
+	go func() {
+		wg.Wait()
+		close(ch)
+		close(errCh)
+	}()
 
+loop:
+	for {
+		select {
+		case result, ok := <-ch:
+			if !ok {
+				break loop
+			}
+			results = append(results, result)
+		case <-w.ctx.Done():
+			return nil, fmt.Errorf("operation canceled")
+		case err = <-errCh:
+			return nil, err
+		}
+	}
+
+	return &models.ScatteringResult{Request: request, Result: results}, nil
+}
 func getScatVector(q0 float32, theta float32, phi float32) []float32 {
 	return []float32{q0 * math32.Cos(phi) * math32.Sin(theta),
 		q0 * math32.Sin(phi) * math32.Sin(theta), q0 * math32.Cos(theta)}
