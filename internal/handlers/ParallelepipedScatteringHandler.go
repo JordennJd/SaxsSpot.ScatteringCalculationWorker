@@ -5,13 +5,17 @@ import (
 	"SaxsSpot.ScatteringCalculationWorker/internal/config"
 	"SaxsSpot.ScatteringCalculationWorker/internal/models"
 	"SaxsSpot.ScatteringCalculationWorker/internal/workers"
+	pb "SaxsSpot.ScatteringCalculationWorker/proto/progress-tracker/api/proto/models"
+	pbservice "SaxsSpot.ScatteringCalculationWorker/proto/progress-tracker/api/proto/service"
 	"context"
+	"google.golang.org/protobuf/types/known/wrapperspb"
+
 	"encoding/json"
 	"log"
 )
 import "github.com/segmentio/kafka-go"
 
-func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, context context.Context,
+func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, tracker pbservice.JobServiceClient, context context.Context,
 	result chan *models.ScatteringResult) {
 	r := kafka.NewReader(kafka.ReaderConfig{
 		Brokers:  config.Brokers,
@@ -25,8 +29,9 @@ func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, conte
 			log.Printf("KAFKA-ERROR: "+msg, args...)
 		}),
 	})
-	req, res := worker(context)
-
+	errs := make(chan models.ScatteringError)
+	defer close(errs)
+	req, res := worker(context, &errs)
 	defer func() {
 		log.Println("CalculateParallelepipedScatteringHandler shut down")
 		if err := r.Close(); err != nil {
@@ -34,10 +39,20 @@ func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, conte
 		}
 	}()
 	go func() {
-		<-context.Done()
-		if err := r.Close(); err != nil {
-			log.Fatal("failed to close reader:", err)
+		for {
+			select {
+			case scatteringError := <-errs:
+				_, err := tracker.CompleteJob(context, &pb.CompleteJobQuery{JobId: scatteringError.RequestId, Message: wrapperspb.String(scatteringError.Err.Error()), IsFailed: true})
+				if err != nil {
+					log.Println(err)
+				}
+			case <-context.Done():
+				if err := r.Close(); err != nil {
+					log.Fatal("failed to close reader:", err)
+				}
+			}
 		}
+
 	}()
 
 	for {
@@ -56,19 +71,20 @@ func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, conte
 		}
 
 		req <- message
+		_, err = tracker.StartJob(context, &pb.StartJobQuery{JobId: message.RequestID})
 		result <- <-res
 		if err != nil {
 			log.Println(err)
-		} else {
-			log.Println("message proceed", string(m.Key), "at ", m.Topic)
 		}
+		log.Println("message proceed", string(m.Key), "at ", m.Topic)
+
 	}
 }
 
-func worker(ctx context.Context) (chan models.CalculateScatteringRequest, chan *models.ScatteringResult) {
+func worker(ctx context.Context, errs *chan models.ScatteringError) (chan models.CalculateScatteringRequest, chan *models.ScatteringResult) {
 	requests := make(chan models.CalculateScatteringRequest)
 	client := clients.NewNanosystemServiceClient(config.GetClientOptions())
-	w := workers.NewCalculateParallelepipedScatteringWorker(client, ctx, requests)
+	w := workers.NewCalculateParallelepipedScatteringWorker(client, ctx, requests, errs)
 
 	go w.Start()
 	return requests, w.Results

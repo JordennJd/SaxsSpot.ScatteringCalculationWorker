@@ -5,23 +5,26 @@ import (
 	"SaxsSpot.ScatteringCalculationWorker/internal/common/pkg"
 	"SaxsSpot.ScatteringCalculationWorker/internal/models"
 	"context"
+	"errors"
 	"fmt"
 	"github.com/chewxy/math32"
 	"log"
 	"runtime/debug"
 	"sync"
+	"time"
 )
 
 type CalculateParallelepipedScatteringWorker struct {
 	client   clients.NanosystemServiceClient
 	requests chan models.CalculateScatteringRequest
 	Results  chan *models.ScatteringResult
+	errs     chan models.ScatteringError
 	ctx      context.Context
 }
 
 func NewCalculateParallelepipedScatteringWorker(
 	client clients.NanosystemServiceClient, ctx context.Context,
-	ch chan models.CalculateScatteringRequest) *CalculateParallelepipedScatteringWorker {
+	ch chan models.CalculateScatteringRequest, errCh *chan models.ScatteringError) *CalculateParallelepipedScatteringWorker {
 	requests := ch
 	results := make(chan *models.ScatteringResult)
 
@@ -30,6 +33,7 @@ func NewCalculateParallelepipedScatteringWorker(
 		requests: requests,
 		Results:  results,
 		ctx:      ctx,
+		errs:     *errCh,
 	}
 }
 
@@ -49,6 +53,8 @@ func (w *CalculateParallelepipedScatteringWorker) Start() {
 			result, err := w.handle(request)
 			if err != nil {
 				log.Printf("Error handling request with requestID: %v: %v", request.RequestID, err)
+				w.errs <- models.ScatteringError{Err: err, RequestId: request.RequestID}
+				continue
 			}
 			w.Results <- result
 		}
@@ -63,7 +69,7 @@ func (w *CalculateParallelepipedScatteringWorker) handle(request models.Calculat
 			errorResult = err
 		}
 	}()
-
+	start := time.Now()
 	spacedQ, err := pkg.Space(request.QVectorSpaceParameters)
 	if err != nil {
 		return nil, err
@@ -81,14 +87,20 @@ func (w *CalculateParallelepipedScatteringWorker) handle(request models.Calculat
 	}
 	spacedPhiLen := len(spacedPhi)
 
-	systemParameters, err := w.client.GetNanosystemCalculationParameters(request.SystemID, w.ctx)
+	response := w.client.GetNanosystemCalculationParameters(request.SystemID, w.ctx)
+	if !response.IsSuccess {
+		if len(response.Errors) > 0 {
+			return nil, errors.New(response.Errors[0].Message)
+		}
+		return nil, errors.New("no response received")
+	}
+	systemParameters := response.Result
 	if err != nil {
 		return nil, err
 	}
 
 	var results []models.IntensityResult
 	ch := make(chan models.IntensityResult)
-	errCh := make(chan error)
 
 	wg := &sync.WaitGroup{}
 
@@ -105,7 +117,7 @@ func (w *CalculateParallelepipedScatteringWorker) handle(request models.Calculat
 					for _, amplitude := range systemParameters.Amplitudes {
 						dotProduct, err := pkg.DotProduct(qVector, amplitude.Vector)
 						if err != nil {
-							errCh <- err
+							w.errs <- models.ScatteringError{Err: err, RequestId: request.RequestID}
 						}
 
 						realPart = realPart + amplitude.Value*math32.Cos(dotProduct)
@@ -120,7 +132,7 @@ func (w *CalculateParallelepipedScatteringWorker) handle(request models.Calculat
 					sum = sum + math32.Pow(realPart, 2) + math32.Pow(imaginePart, 2)
 				}
 			}
-			i := sum / (float32(spacedThetaLen * spacedPhiLen)) / (systemParameters.ParticleVolumeSum * systemParameters.ParticleVolumeSum)
+			i := sum / (float32(spacedThetaLen * spacedPhiLen)) / (systemParameters.SqrParticleVolumeSum)
 			ch <- models.IntensityResult{QVector: q, Intensity: i}
 		}(idx, q)
 	}
@@ -128,7 +140,6 @@ func (w *CalculateParallelepipedScatteringWorker) handle(request models.Calculat
 	go func() {
 		wg.Wait()
 		close(ch)
-		close(errCh)
 	}()
 
 loop:
@@ -141,12 +152,11 @@ loop:
 			results = append(results, result)
 		case <-w.ctx.Done():
 			return nil, fmt.Errorf("operation canceled")
-		case err = <-errCh:
-			return nil, err
 		}
 	}
+	end := time.Now()
 
-	return &models.ScatteringResult{Request: request, Result: results}, nil
+	return &models.ScatteringResult{Request: request, Result: results, Start: start, End: end}, nil
 }
 func getScatVector(q0 float32, theta float32, phi float32) []float32 {
 	return []float32{q0 * math32.Cos(phi) * math32.Sin(theta),

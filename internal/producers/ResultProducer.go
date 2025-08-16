@@ -3,14 +3,18 @@ package producers
 import (
 	"SaxsSpot.ScatteringCalculationWorker/internal/config"
 	"SaxsSpot.ScatteringCalculationWorker/internal/models"
+	pb "SaxsSpot.ScatteringCalculationWorker/proto/progress-tracker/api/proto/models"
+	pbservice "SaxsSpot.ScatteringCalculationWorker/proto/progress-tracker/api/proto/service"
 	"context"
 	"encoding/json"
+	"google.golang.org/protobuf/types/known/wrapperspb"
+
 	"github.com/segmentio/kafka-go"
 	"log"
 	"time"
 )
 
-func StartResultProducer(config *config.KafkaOptions, results chan *models.ScatteringResult, ctx context.Context) {
+func StartResultProducer(config *config.KafkaOptions, tracker pbservice.JobServiceClient, results chan *models.ScatteringResult, ctx context.Context) {
 	w := &kafka.Writer{
 		Addr:         kafka.TCP(config.Brokers...),
 		Topic:        config.ResultTopic,
@@ -41,6 +45,7 @@ func StartResultProducer(config *config.KafkaOptions, results chan *models.Scatt
 			}
 			value, err := json.Marshal(result)
 			if err != nil {
+				_, err := tracker.CompleteJob(ctx, &pb.CompleteJobQuery{JobId: result.Request.RequestID, Message: wrapperspb.String(err.Error()), IsFailed: true})
 				log.Printf("failed to marshal result: %v", err)
 				continue
 			}
@@ -51,11 +56,13 @@ func StartResultProducer(config *config.KafkaOptions, results chan *models.Scatt
 				Time:  time.Now(),
 			}
 
-			writeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			writeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			err = w.WriteMessages(writeCtx, msg)
+
 			cancel()
 
 			if err != nil {
+				_, err := tracker.CompleteJob(ctx, &pb.CompleteJobQuery{JobId: result.Request.RequestID, Message: wrapperspb.String(err.Error()), IsFailed: true})
 				log.Printf("failed to write message: %v", err)
 			}
 

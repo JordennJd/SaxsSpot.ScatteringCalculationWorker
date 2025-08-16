@@ -5,14 +5,13 @@ import (
 	"SaxsSpot.ScatteringCalculationWorker/internal/config"
 	"context"
 	"encoding/json"
-	"fmt"
 	"github.com/go-resty/resty/v2"
 	"github.com/google/uuid"
 	"time"
 )
 
 type NanosystemServiceClient interface {
-	GetNanosystemCalculationParameters(nanosystemID uuid.UUID, ctx context.Context) (*dtos.NanosystemServiceCalculationParametersDto, error)
+	GetNanosystemCalculationParameters(nanosystemID uuid.UUID, ctx context.Context) *dtos.ResultDto[dtos.NanosystemServiceCalculationParametersDto]
 }
 
 type NanosystemServiceClientImpl struct {
@@ -41,8 +40,8 @@ func NewNanosystemServiceClient(options config.ClientOptions) NanosystemServiceC
 	}
 }
 
-func (n *NanosystemServiceClientImpl) GetNanosystemCalculationParameters(nanosystemID uuid.UUID, ctx context.Context) (*dtos.NanosystemServiceCalculationParametersDto, error) {
-	var result dtos.NanosystemServiceCalculationParametersDto
+func (n *NanosystemServiceClientImpl) GetNanosystemCalculationParameters(nanosystemID uuid.UUID, ctx context.Context) *dtos.ResultDto[dtos.NanosystemServiceCalculationParametersDto] {
+	var result dtos.ResultDto[dtos.NanosystemServiceCalculationParametersDto]
 	//var apiError APIError TODO
 
 	resp, err := n.client.R().
@@ -54,26 +53,20 @@ func (n *NanosystemServiceClientImpl) GetNanosystemCalculationParameters(nanosys
 
 	if err != nil {
 		//c.logger.Error("request failed", zap.Error(err))
-		return nil, fmt.Errorf("request failed: %w", err)
-	}
-
-	if resp.IsError() {
-		//c.logger.Warn("API returned error",
-		//	zap.Int("status", resp.StatusCode()),
-		//	zap.Any("error", apiError))
-		//return nil, &apiError
+		return nil
 	}
 	if err := json.Unmarshal(resp.Body(), &result); err != nil {
-		return nil, fmt.Errorf("unmarshal failed: %w", err)
+		return nil
 	}
-	return &result, nil
+
+	return &result
 }
 
 type NanosystemServiceClientMock struct {
 }
 
-func (n *NanosystemServiceClientMock) GetNanosystemCalculationParameters(nanosystemID uuid.UUID, ctx context.Context) (*dtos.NanosystemServiceCalculationParametersDto, error) {
-	return &dtos.NanosystemServiceCalculationParametersDto{
+func (n *NanosystemServiceClientMock) GetNanosystemCalculationParameters(nanosystemID uuid.UUID, ctx context.Context) *dtos.ResultDto[dtos.NanosystemServiceCalculationParametersDto] {
+	result := &dtos.NanosystemServiceCalculationParametersDto{
 		ParticleVolumeSum: 100,
 		SystemSize:        100000,
 		Amplitudes: []dtos.Amplitude{
@@ -82,5 +75,9 @@ func (n *NanosystemServiceClientMock) GetNanosystemCalculationParameters(nanosys
 			{Vector: []float32{1.0, 2.0, 3.0}, Value: 3.0},
 			{Vector: []float32{1.0, 2.0, 3.0}, Value: 4.0},
 		},
-	}, nil
+	}
+	return &dtos.ResultDto[dtos.NanosystemServiceCalculationParametersDto]{
+		Result:    result,
+		IsSuccess: true,
+	}
 }

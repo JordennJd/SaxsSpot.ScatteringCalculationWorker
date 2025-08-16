@@ -56,21 +56,28 @@ func GetKafkaOptions() (*KafkaOptions, error) {
 		GroupID:     config.GetString("group"),
 		Topic:       config.GetString("topic"),
 		ResultTopic: config.GetString("result-topic"),
-
-		//AutoOffsetReset: config.GetString("auto-offset-reset"),
 	}
-
-	//if config.IsSet("enable-auto-commit") {
-	//	val := config.GetBool("enable-auto-commit")
-	//	opts.EnableAutoCommit = &val
-	//}
-
-	// Валидация
 	if len(opts.Brokers) == 0 {
 		return nil, fmt.Errorf("at least one Kafka broker must be specified")
 	}
 	if opts.Topic == "" {
 		return nil, fmt.Errorf("kafka topic is required")
+	}
+
+	return opts, nil
+}
+
+func GetTrackerOptions() (*TrackerOptions, error) {
+	config := viper.Sub("tracker")
+	if config == nil {
+		return nil, fmt.Errorf("config section 'kafka' not found")
+	}
+
+	opts := &TrackerOptions{
+		Mock:  config.GetBool("mock"),
+		URL:   config.GetString("url"),
+		SSL:   config.GetBool("ssl"),
+		Token: config.GetString("token"),
 	}
 
 	return opts, nil

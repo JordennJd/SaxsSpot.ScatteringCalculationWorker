@@ -5,7 +5,11 @@ import (
 	"SaxsSpot.ScatteringCalculationWorker/internal/handlers"
 	"SaxsSpot.ScatteringCalculationWorker/internal/models"
 	"SaxsSpot.ScatteringCalculationWorker/internal/producers"
+	pbservice "SaxsSpot.ScatteringCalculationWorker/proto/progress-tracker/api/proto/service"
 	"context"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 	"log"
 	"os"
 	"os/signal"
@@ -18,24 +22,29 @@ func main() {
 
 	wg := &sync.WaitGroup{}
 	kafka, err := config.GetKafkaOptions()
-
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	tracker, err := config.GetTrackerOptions()
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+tracker.Token)
+	grpcTracker := InitGrpcTracker(tracker, ctx)
 
 	results := make(chan *models.ScatteringResult)
 	defer close(results)
 	go func() {
 		wg.Add(1)
-		producers.StartResultProducer(kafka, results, ctx)
+		producers.StartResultProducer(kafka, *grpcTracker, results, ctx)
 		wg.Done()
 	}()
 	go func() {
 		wg.Add(1)
-		handlers.CalculateParallelepipedScatteringHandler(kafka, ctx, results)
+		handlers.CalculateParallelepipedScatteringHandler(kafka, *grpcTracker, ctx, results)
 		wg.Done()
 	}()
 
@@ -48,4 +57,22 @@ func main() {
 	cancel()
 
 	wg.Wait()
+}
+
+func InitGrpcTracker(options *config.TrackerOptions, ctx context.Context) *pbservice.JobServiceClient {
+	conn, err := grpc.NewClient(
+		options.URL,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+
+	if err != nil {
+		log.Fatalf("Failed to connect: %v", err)
+	}
+
+	go func() {
+		<-ctx.Done()
+		conn.Close()
+	}()
+	client := pbservice.NewJobServiceClient(conn)
+	return &client
 }
