@@ -24,3 +24,15 @@ func Sinc(x float32) float32 {
 	piX := math32.Pi * x
 	return math32.Sin(piX) / piX
 }
+
+func PointwiseAcos(values []float32) []float32 {
+	result := make([]float32, len(values))
+	for i, v := range values {
+		if v < -1.0 || v > 1.0 {
+			result[i] = math32.NaN()
+		} else {
+			result[i] = math32.Acos(v)
+		}
+	}
+	return result
+}

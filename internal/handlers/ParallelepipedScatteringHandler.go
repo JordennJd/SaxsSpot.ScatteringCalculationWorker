@@ -46,6 +46,9 @@ func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, track
 				if err != nil {
 					log.Println(err)
 				}
+			case msg := <-res:
+				log.Printf("result with id: %v handled", msg.Request.RequestID)
+				result <- msg
 			case <-context.Done():
 				if err := r.Close(); err != nil {
 					log.Fatal("failed to close reader:", err)
@@ -70,9 +73,8 @@ func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, track
 			break
 		}
 
-		req <- message
 		_, err = tracker.StartJob(context, &pb.StartJobQuery{JobId: message.RequestID})
-		result <- <-res
+		req <- message
 		if err != nil {
 			log.Println(err)
 		}

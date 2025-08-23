@@ -1,17 +1,18 @@
 package workers
 
 import (
-	"SaxsSpot.ScatteringCalculationWorker/external/clients"
-	"SaxsSpot.ScatteringCalculationWorker/internal/common/pkg"
-	"SaxsSpot.ScatteringCalculationWorker/internal/models"
 	"context"
 	"errors"
 	"fmt"
-	"github.com/chewxy/math32"
 	"log"
 	"runtime/debug"
 	"sync"
 	"time"
+
+	"SaxsSpot.ScatteringCalculationWorker/external/clients"
+	"SaxsSpot.ScatteringCalculationWorker/internal/common/pkg"
+	"SaxsSpot.ScatteringCalculationWorker/internal/models"
+	"github.com/chewxy/math32"
 )
 
 type CalculateParallelepipedScatteringWorker struct {
@@ -76,6 +77,7 @@ func (w *CalculateParallelepipedScatteringWorker) handle(request models.Calculat
 	}
 
 	spacedTheta, err := pkg.Space(request.ThetaVectorSpaceParameters)
+	spacedTheta = pkg.PointwiseAcos(spacedTheta)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +134,7 @@ func (w *CalculateParallelepipedScatteringWorker) handle(request models.Calculat
 					sum = sum + math32.Pow(realPart, 2) + math32.Pow(imaginePart, 2)
 				}
 			}
-			i := sum / (float32(spacedThetaLen * spacedPhiLen)) / (systemParameters.SqrParticleVolumeSum)
+			i := (sum / float32(spacedThetaLen*spacedPhiLen)) / (systemParameters.SqrParticleVolumeSum)
 			ch <- models.IntensityResult{QVector: q, Intensity: i}
 		}(idx, q)
 	}
