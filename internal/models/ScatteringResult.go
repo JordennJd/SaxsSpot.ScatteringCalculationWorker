@@ -10,6 +10,6 @@ type ScatteringResult struct {
 }
 
 type IntensityResult struct {
-	QVector   float32 `json:"qVector"`
-	Intensity float32 `json:"intensity"`
+	QVector   float64 `json:"qVector"`
+	Intensity float64 `json:"intensity"`
 }

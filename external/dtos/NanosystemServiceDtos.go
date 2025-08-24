@@ -1,15 +1,15 @@
 package dtos
 
 type NanosystemServiceCalculationParametersDto struct {
-	SqrParticleVolumeSum float32     `json:"sqrParticleVolumeSum"`
-	ParticleVolumeSum    float32     `json:"particleVolumeSum"`
+	SqrParticleVolumeSum float64     `json:"sqrParticleVolumeSum"`
+	ParticleVolumeSum    float64     `json:"particleVolumeSum"`
 	Amplitudes           []Amplitude `json:"amplitudes"`
-	SystemSize           float32     `json:"systemSize"`
+	SystemSize           float64     `json:"systemSize"`
 }
 
 type Amplitude struct {
-	Vector []float32 `json:"vector"`
-	Value  float32   `json:"value"`
+	Vector []float64 `json:"vector"`
+	Value  float64   `json:"value"`
 }
 
 type ErrorDto struct {

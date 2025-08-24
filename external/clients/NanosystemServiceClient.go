@@ -70,10 +70,10 @@ func (n *NanosystemServiceClientMock) GetNanosystemCalculationParameters(nanosys
 		ParticleVolumeSum: 100,
 		SystemSize:        100000,
 		Amplitudes: []dtos.Amplitude{
-			{Vector: []float32{1.0, 2.0, 3.0}, Value: 1.0},
-			{Vector: []float32{1.0, 2.0, 3.0}, Value: 2.0},
-			{Vector: []float32{1.0, 2.0, 3.0}, Value: 3.0},
-			{Vector: []float32{1.0, 2.0, 3.0}, Value: 4.0},
+			{Vector: []float64{1.0, 2.0, 3.0}, Value: 1.0},
+			{Vector: []float64{1.0, 2.0, 3.0}, Value: 2.0},
+			{Vector: []float64{1.0, 2.0, 3.0}, Value: 3.0},
+			{Vector: []float64{1.0, 2.0, 3.0}, Value: 4.0},
 		},
 	}
 	return &dtos.ResultDto[dtos.NanosystemServiceCalculationParametersDto]{

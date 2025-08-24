@@ -17,7 +17,7 @@ type ScaleMethods int
 type SpaceParameters struct {
 	SpaceMethod    SpaceMethods `json:"spaceMethod"`
 	ScaleMethod    ScaleMethods `json:"scaleMethod"`
-	SpaceParameter float32      `json:"spaceParameter"`
-	Start          float32      `json:"start"`
-	End            float32      `json:"end"`
+	SpaceParameter float64      `json:"spaceParameter"`
+	Start          float64      `json:"start"`
+	End            float64      `json:"end"`
 }

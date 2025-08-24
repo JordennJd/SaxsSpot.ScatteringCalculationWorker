@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -12,7 +13,6 @@ import (
 	"SaxsSpot.ScatteringCalculationWorker/external/clients"
 	"SaxsSpot.ScatteringCalculationWorker/internal/common/pkg"
 	"SaxsSpot.ScatteringCalculationWorker/internal/models"
-	"github.com/chewxy/math32"
 )
 
 type CalculateParallelepipedScatteringWorker struct {
@@ -108,22 +108,22 @@ func (w *CalculateParallelepipedScatteringWorker) handle(request models.Calculat
 
 	for idx, q := range spacedQ {
 		wg.Add(1)
-		go func(idx int, q float32) {
+		go func(idx int, q float64) {
 			defer wg.Done()
-			sum := float32(0.0)
+			sum := 0.0
 			for _, theta := range spacedTheta {
 				for _, phi := range spacedPhi {
 					qVector := getScatVector(q, theta, phi)
-					realPart := float32(0.0)
-					imaginePart := float32(0.0)
+					realPart := 0.0
+					imaginePart := 0.0
 					for _, amplitude := range systemParameters.Amplitudes {
 						dotProduct, err := pkg.DotProduct(qVector, amplitude.Vector)
 						if err != nil {
 							w.errs <- models.ScatteringError{Err: err, RequestId: request.RequestID}
 						}
 
-						realPart = realPart + amplitude.Value*math32.Cos(dotProduct)
-						imaginePart = imaginePart + amplitude.Value*math32.Sin(dotProduct)
+						realPart = realPart + amplitude.Value*math.Cos(dotProduct)
+						imaginePart = imaginePart + amplitude.Value*math.Sin(dotProduct)
 					}
 
 					realPart = realPart - systemParameters.ParticleVolumeSum*
@@ -131,10 +131,10 @@ func (w *CalculateParallelepipedScatteringWorker) handle(request models.Calculat
 						pkg.Sinc(qVector[1]*systemParameters.SystemSize)*
 						pkg.Sinc(qVector[2]*systemParameters.SystemSize)
 
-					sum = sum + math32.Pow(realPart, 2) + math32.Pow(imaginePart, 2)
+					sum = sum + math.Pow(realPart, 2) + math.Pow(imaginePart, 2)
 				}
 			}
-			i := (sum / float32(spacedThetaLen*spacedPhiLen)) / (systemParameters.SqrParticleVolumeSum)
+			i := (sum / float64(spacedThetaLen*spacedPhiLen)) / (systemParameters.SqrParticleVolumeSum)
 			ch <- models.IntensityResult{QVector: q, Intensity: i}
 		}(idx, q)
 	}
@@ -160,7 +160,7 @@ loop:
 
 	return &models.ScatteringResult{Request: request, Result: results, Start: start, End: end}, nil
 }
-func getScatVector(q0 float32, theta float32, phi float32) []float32 {
-	return []float32{q0 * math32.Cos(phi) * math32.Sin(theta),
-		q0 * math32.Sin(phi) * math32.Sin(theta), q0 * math32.Cos(theta)}
+func getScatVector(q0 float64, theta float64, phi float64) []float64 {
+	return []float64{q0 * math.Cos(phi) * math.Sin(theta),
+		q0 * math.Sin(phi) * math.Sin(theta), q0 * math.Cos(theta)}
 }

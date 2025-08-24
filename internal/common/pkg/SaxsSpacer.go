@@ -6,7 +6,7 @@ import (
 )
 import "gonum.org/v1/gonum/floats"
 
-func Space(parameters models.SpaceParameters) (spaced []float32, err error) {
+func Space(parameters models.SpaceParameters) (spaced []float64, err error) {
 	var result []float64
 	if parameters.ScaleMethod == models.Length {
 		result = make([]float64, int(parameters.SpaceParameter))
@@ -19,19 +19,10 @@ func Space(parameters models.SpaceParameters) (spaced []float32, err error) {
 
 	switch parameters.SpaceMethod {
 	case models.Linear:
-		return arrayFloat64ToFloat32(floats.Span(result, float64(parameters.Start), float64(parameters.End))), nil
+		return floats.Span(result, parameters.Start, parameters.End), nil
 	case models.Log:
-		return arrayFloat64ToFloat32(floats.LogSpan(result, float64(parameters.Start), float64(parameters.End))), nil
+		return floats.LogSpan(result, parameters.Start, parameters.End), nil
 	default:
 		return nil, fmt.Errorf("invalid SpaceMethod: %d", parameters.SpaceMethod)
 	}
-}
-
-func arrayFloat64ToFloat32(array []float64) []float32 {
-	result := make([]float32, len(array))
-	for i, v := range array {
-		result[i] = float32(v)
-	}
-
-	return result
 }
