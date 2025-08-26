@@ -8,6 +8,7 @@ import (
 	pb "SaxsSpot.ScatteringCalculationWorker/proto/progress-tracker/api/proto/models"
 	pbservice "SaxsSpot.ScatteringCalculationWorker/proto/progress-tracker/api/proto/service"
 	"context"
+	"fmt"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"encoding/json"
@@ -18,10 +19,11 @@ import "github.com/segmentio/kafka-go"
 func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, tracker pbservice.JobServiceClient, context context.Context,
 	result chan *models.ScatteringResult) {
 	r := kafka.NewReader(kafka.ReaderConfig{
-		Brokers:  config.Brokers,
-		GroupID:  config.GroupID,
-		Topic:    config.Topic,
-		MaxBytes: 10e6, // 10MB
+		Brokers:        config.Brokers,
+		GroupID:        config.GroupID,
+		Topic:          config.Topic,
+		MaxBytes:       10e6, // 10MB
+		CommitInterval: 0,
 		Logger: kafka.LoggerFunc(func(msg string, args ...interface{}) {
 			log.Printf("KAFKA: "+msg, args...)
 		}),
@@ -59,7 +61,7 @@ func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, track
 	}()
 
 	for {
-		m, err := r.ReadMessage(context)
+		m, err := r.FetchMessage(context)
 		if err != nil {
 			log.Println(err)
 			break
@@ -77,6 +79,9 @@ func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, track
 		req <- message
 		if err != nil {
 			log.Println(err)
+		}
+		if err := r.CommitMessages(context, m); err != nil {
+			fmt.Printf("failed to commit message: %v\n", err)
 		}
 		log.Println("message proceed", string(m.Key), "at ", m.Topic)
 
