@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"SaxsSpot.ScatteringCalculationWorker/external/clients"
+	models2 "SaxsSpot.ScatteringCalculationWorker/internal/common/models"
 	"SaxsSpot.ScatteringCalculationWorker/internal/config"
 	"SaxsSpot.ScatteringCalculationWorker/internal/models"
 	"SaxsSpot.ScatteringCalculationWorker/internal/workers"
@@ -16,13 +17,13 @@ import (
 )
 import "github.com/segmentio/kafka-go"
 
-func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, tracker pbservice.JobServiceClient, context context.Context,
+func CalculateScatteringHandler(config *config.KafkaOptions, tracker pbservice.JobServiceClient, context context.Context,
 	result chan *models.ScatteringResult) {
 	r := kafka.NewReader(kafka.ReaderConfig{
 		Brokers:        config.Brokers,
 		GroupID:        config.GroupID,
 		Topic:          config.Topic,
-		MaxBytes:       10e6, // 10MB
+		MaxBytes:       10e6,
 		CommitInterval: 0,
 		Logger: kafka.LoggerFunc(func(msg string, args ...interface{}) {
 			log.Printf("KAFKA: "+msg, args...)
@@ -33,9 +34,11 @@ func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, track
 	})
 	errs := make(chan models.ScatteringError)
 	defer close(errs)
-	req, res := worker(context, &errs)
+	preq, pres := pworker(context, &errs)
+	sreq, sres := sworker(context, &errs)
+
 	defer func() {
-		log.Println("CalculateParallelepipedScatteringHandler shut down")
+		log.Println("CalculateScatteringHandler shut down")
 		if err := r.Close(); err != nil {
 			log.Printf("failed to close kafka writer: %v", err)
 		}
@@ -48,13 +51,14 @@ func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, track
 				if err != nil {
 					log.Println(err)
 				}
-			case msg := <-res:
+			case msg := <-pres:
+				log.Printf("result with id: %v handled", msg.Request.RequestID)
+				result <- msg
+			case msg := <-sres:
 				log.Printf("result with id: %v handled", msg.Request.RequestID)
 				result <- msg
 			case <-context.Done():
-				if err := r.Close(); err != nil {
-					log.Fatal("failed to close reader:", err)
-				}
+				return
 			}
 		}
 
@@ -63,35 +67,56 @@ func CalculateParallelepipedScatteringHandler(config *config.KafkaOptions, track
 	for {
 		m, err := r.FetchMessage(context)
 		if err != nil {
-			log.Println(err)
-			break
+			log.Panic(err)
 		}
 		log.Println("received message: ", string(m.Key), "at ", m.Topic)
+
 		message := models.CalculateScatteringRequest{RequestID: string(m.Key)}
 		err = json.Unmarshal(m.Value, &message)
 
 		if err != nil {
-			log.Println(err)
-			break
+			log.Panic(err)
 		}
 
 		_, err = tracker.StartJob(context, &pb.StartJobQuery{JobId: message.RequestID})
-		req <- message
 		if err != nil {
-			log.Println(err)
+			log.Panic(err)
 		}
+		if message.ParticleKind == models2.Parallelepiped {
+			select {
+			case <-context.Done():
+				return
+			case preq <- message:
+			}
+		}
+		if message.ParticleKind == models2.Sphere {
+			select {
+			case <-context.Done():
+				return
+			case sreq <- message:
+			}
+		}
+
 		if err := r.CommitMessages(context, m); err != nil {
 			fmt.Printf("failed to commit message: %v\n", err)
 		}
 		log.Println("message proceed", string(m.Key), "at ", m.Topic)
-
 	}
 }
 
-func worker(ctx context.Context, errs *chan models.ScatteringError) (chan models.CalculateScatteringRequest, chan *models.ScatteringResult) {
+func pworker(ctx context.Context, errs *chan models.ScatteringError) (chan models.CalculateScatteringRequest, chan *models.ScatteringResult) {
 	requests := make(chan models.CalculateScatteringRequest)
 	client := clients.NewNanosystemServiceClient(config.GetClientOptions())
 	w := workers.NewCalculateParallelepipedScatteringWorker(client, ctx, requests, errs)
+
+	go w.Start()
+	return requests, w.Results
+}
+
+func sworker(ctx context.Context, errs *chan models.ScatteringError) (chan models.CalculateScatteringRequest, chan *models.ScatteringResult) {
+	requests := make(chan models.CalculateScatteringRequest)
+	client := clients.NewNanosystemServiceClient(config.GetClientOptions())
+	w := workers.NewCalculateSphereScatteringWorker(client, ctx, requests, errs)
 
 	go w.Start()
 	return requests, w.Results

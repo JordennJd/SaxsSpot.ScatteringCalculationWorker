@@ -21,7 +21,6 @@ func StartResultProducer(config *config.KafkaOptions, tracker pbservice.JobServi
 		Balancer:     &kafka.LeastBytes{},
 		BatchSize:    100,
 		BatchTimeout: 100 * time.Millisecond,
-		Async:        true,
 		RequiredAcks: kafka.RequireOne,
 		Logger: kafka.LoggerFunc(func(msg string, args ...interface{}) {
 			log.Printf("KAFKA: "+msg, args...)
@@ -45,8 +44,11 @@ func StartResultProducer(config *config.KafkaOptions, tracker pbservice.JobServi
 			}
 			value, err := json.Marshal(result)
 			if err != nil {
-				_, err := tracker.CompleteJob(ctx, &pb.CompleteJobQuery{JobId: result.Request.RequestID, Message: wrapperspb.String(err.Error()), IsFailed: true})
 				log.Printf("failed to marshal result: %v", err)
+				_, err := tracker.CompleteJob(ctx, &pb.CompleteJobQuery{JobId: result.Request.RequestID, Message: wrapperspb.String(err.Error()), IsFailed: true})
+				if err != nil {
+					log.Printf("failed to notify jobservice: %v", err)
+				}
 				continue
 			}
 
@@ -62,8 +64,11 @@ func StartResultProducer(config *config.KafkaOptions, tracker pbservice.JobServi
 			cancel()
 
 			if err != nil {
-				_, err := tracker.CompleteJob(ctx, &pb.CompleteJobQuery{JobId: result.Request.RequestID, Message: wrapperspb.String(err.Error()), IsFailed: true})
 				log.Printf("failed to write message: %v", err)
+				_, err := tracker.CompleteJob(ctx, &pb.CompleteJobQuery{JobId: result.Request.RequestID, Message: wrapperspb.String(err.Error()), IsFailed: true})
+				if err != nil {
+					log.Printf("failed to notify jobservice: %v", err)
+				}
 			}
 
 		case <-ctx.Done():

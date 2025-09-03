@@ -44,7 +44,7 @@ func main() {
 	}()
 	go func() {
 		wg.Add(1)
-		handlers.CalculateParallelepipedScatteringHandler(kafka, *grpcTracker, ctx, results)
+		handlers.CalculateScatteringHandler(kafka, *grpcTracker, ctx, results)
 		wg.Done()
 	}()
 

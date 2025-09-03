@@ -2,6 +2,7 @@ package pkg
 
 import (
 	"fmt"
+	"github.com/chewxy/math32"
 	"math"
 )
 
@@ -35,4 +36,35 @@ func PointwiseAcos(values []float64) []float64 {
 		}
 	}
 	return result
+}
+
+func SpFactor(radius, q float64) float64 {
+	x := radius * q
+	//if math.Abs(x) < 1e-10 { // избегаем деления на ноль для малых x
+	//	return 1.0
+	//}
+	return 3.0 * ((math.Sin(x) - x*math.Cos(x)) / math.Pow(x, 3))
+}
+
+func SpFactor32(radius, q float32) float32 {
+	x := radius * q
+	//if math32.Abs(x) < 1e-10 { // избегаем деления на ноль для малых x
+	//	return 1.0
+	//}
+	return 3.0 * ((math32.Sin(x) - x*math32.Cos(x)) / math32.Pow(x, 3))
+}
+
+func TmpMatrix(x, x0, y, y0, z, z0 float32) float64 {
+	// Конвертируем float32 в float64 для математических операций
+	dx := float64(x - x0)
+	dy := float64(y - y0)
+	dz := float64(z - z0)
+	return math.Sqrt(dx*dx+dy*dy+dz*dz) / math.Pi
+}
+
+func TmpMatrix64(x, x0, y, y0, z, z0 float64) float64 {
+	dx := x - x0
+	dy := y - y0
+	dz := z - z0
+	return math.Sqrt(dx*dx+dy*dy+dz*dz) / math.Pi
 }

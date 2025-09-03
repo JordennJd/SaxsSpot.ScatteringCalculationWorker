@@ -12,6 +12,7 @@ import (
 
 type NanosystemServiceClient interface {
 	GetNanosystemCalculationParameters(nanosystemID uuid.UUID, ctx context.Context) *dtos.ResultDto[dtos.NanosystemServiceCalculationParametersDto]
+	GetSphereScatteringCalculationParameters(nanosystemID uuid.UUID, ctx context.Context) *dtos.ResultDto[dtos.SphereScatteringCalculationParametersDto]
 }
 
 type NanosystemServiceClientImpl struct {
@@ -62,6 +63,28 @@ func (n *NanosystemServiceClientImpl) GetNanosystemCalculationParameters(nanosys
 	return &result
 }
 
+func (n *NanosystemServiceClientImpl) GetSphereScatteringCalculationParameters(nanosystemID uuid.UUID, ctx context.Context) *dtos.ResultDto[dtos.SphereScatteringCalculationParametersDto] {
+	var result dtos.ResultDto[dtos.SphereScatteringCalculationParametersDto]
+	//var apiError APIError TODO
+
+	resp, err := n.client.R().
+		SetContext(ctx).
+		SetPathParam("nanosystemId", nanosystemID.String()).
+		SetResult(&result).
+		//SetError(&apiError).
+		Get("/nanosystem/sphere-scattering-calculation-parameters?nanosystemId={nanosystemId}")
+
+	if err != nil {
+		//c.logger.Error("request failed", zap.Error(err))
+		return nil
+	}
+	if err := json.Unmarshal(resp.Body(), &result); err != nil {
+		return nil
+	}
+
+	return &result
+}
+
 type NanosystemServiceClientMock struct {
 }
 
@@ -77,6 +100,33 @@ func (n *NanosystemServiceClientMock) GetNanosystemCalculationParameters(nanosys
 		},
 	}
 	return &dtos.ResultDto[dtos.NanosystemServiceCalculationParametersDto]{
+		Result:    result,
+		IsSuccess: true,
+	}
+}
+
+func (n *NanosystemServiceClientMock) GetSphereScatteringCalculationParameters(nanosystemID uuid.UUID, ctx context.Context) *dtos.ResultDto[dtos.SphereScatteringCalculationParametersDto] {
+	// Создаем тестовые сферы
+	spheres := []dtos.SphereParameter{
+		{
+			Sphere:     dtos.Sphere{Radius: 10.0, X: 0.0, Y: 0.0, Z: 0.0},
+			SpTmpConst: 1.5,
+			Volume:     4188.79,
+		},
+		{
+			Sphere:     dtos.Sphere{Radius: 15.0, X: 20.0, Y: 10.0, Z: 5.0},
+			SpTmpConst: 2.0,
+			Volume:     14137.17,
+		},
+	}
+
+	result := &dtos.SphereScatteringCalculationParametersDto{
+		GlobalSize:         1000.0,
+		Spheres:            spheres,
+		SqrVolumeOfSpheres: 18325.96, // Примерное значение
+	}
+
+	return &dtos.ResultDto[dtos.SphereScatteringCalculationParametersDto]{
 		Result:    result,
 		IsSuccess: true,
 	}

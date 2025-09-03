@@ -22,3 +22,24 @@ type ResultDto[T any] struct {
 	IsSuccess bool       `json:"isSuccess"`
 	Errors    []ErrorDto `json:"errors"`
 }
+
+type Sphere struct {
+	Radius float32 `json:"radius"`
+	X      float32 `json:"x"`
+	Y      float32 `json:"y"`
+	Z      float32 `json:"z"`
+}
+
+// SphereParameter содержит параметры сферы
+type SphereParameter struct {
+	Sphere     Sphere  `json:"sphere"`
+	SpTmpConst float32 `json:"spTmpConst"`
+	Volume     float64 `json:"volume"`
+}
+
+type SphereScatteringCalculationParametersDto struct {
+	GlobalSize             float64           `json:"globalSize"`
+	Spheres                []SphereParameter `json:"spheres"`
+	SqrVolumeOfSpheres     float64           `json:"sqrVolumeOfSpheres"`
+	NumericalConcentration float64           `json:"numericalConcentration"`
+}

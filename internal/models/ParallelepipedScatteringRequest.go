@@ -11,4 +11,5 @@ type CalculateScatteringRequest struct {
 	ThetaVectorSpaceParameters models.SpaceParameters `json:"thetaVectorSpaceParameters"`
 	PhiVectorSpaceParameters   models.SpaceParameters `json:"phiVectorSpaceParameters"`
 	SystemID                   uuid.UUID              `json:"systemId"`
+	ParticleKind               models.ParticleKind    `json:"particleKind"`
 }
