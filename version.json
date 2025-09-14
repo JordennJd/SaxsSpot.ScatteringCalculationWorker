@@ -1,7 +1,7 @@
 {
     "version": "1.0.0",
     "dockerImage": "jordenndev/saxsspot-scattering-calculation-service",
-    "buildNumber": 4,
+    "buildNumber": 5,
     "description": "go worker",
-    "lastBuild": "2025-09-14 17:52:16"
+    "lastBuild": "2025-09-14 18:06:41"
 }
