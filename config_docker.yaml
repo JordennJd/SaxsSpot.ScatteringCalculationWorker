@@ -1,0 +1,19 @@
+nanosystem-service:
+  use-mock: false
+  base-url: http://nanosystem-service:8080/api
+  api-key: TODO
+  timeout: 5
+  retry-count: 1
+
+kafka:
+  brokers: ["kafka:9092"]
+  group: "scattering-calculation"
+  topic: "scattering.parallelepiped.calculate"
+  result-topic: "scattering.parallelepiped.calculate.result"
+
+tracker:
+  mock: false
+  url: "tracker-grpc-service:50051"
+  ssl: "false"
+  token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30XD"
+
