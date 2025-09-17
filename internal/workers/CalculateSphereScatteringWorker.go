@@ -103,9 +103,6 @@ func (w *CalculateSphereScatteringWorker) handle(request models.CalculateScatter
 			SpFactors := 0.0
 
 			for j := 0; j < cnt; j++ {
-				if math.Abs(q-0.02) <= 0.0005 {
-					fmt.Println(SpFactors, spFirstSummand, s2)
-				}
 				sphere := systemParameters.Spheres[j]
 
 				sphereSp := pkg.SpFactor(float64(sphere.Sphere.Radius), q)
