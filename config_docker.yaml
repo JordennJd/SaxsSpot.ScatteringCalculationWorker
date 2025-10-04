@@ -13,7 +13,7 @@ kafka:
 
 tracker:
   mock: false
-  url: "tracker-grpc-service:50051"
+  url: "http://tracker-grpc-service:50051"
   ssl: "false"
   token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30XD"
 

@@ -1,6 +1,9 @@
 package handlers
 
 import (
+	"context"
+	"fmt"
+
 	"SaxsSpot.ScatteringCalculationWorker/external/clients"
 	models2 "SaxsSpot.ScatteringCalculationWorker/internal/common/models"
 	"SaxsSpot.ScatteringCalculationWorker/internal/config"
@@ -8,14 +11,13 @@ import (
 	"SaxsSpot.ScatteringCalculationWorker/internal/workers"
 	pb "SaxsSpot.ScatteringCalculationWorker/proto/progress-tracker/api/proto/models"
 	pbservice "SaxsSpot.ScatteringCalculationWorker/proto/progress-tracker/api/proto/service"
-	"context"
-	"fmt"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"encoding/json"
 	"log"
+
+	"github.com/segmentio/kafka-go"
 )
-import "github.com/segmentio/kafka-go"
 
 func CalculateScatteringHandler(config *config.KafkaOptions, tracker pbservice.JobServiceClient, context context.Context,
 	result chan *models.ScatteringResult) {

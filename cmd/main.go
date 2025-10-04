@@ -1,20 +1,21 @@
 package main
 
 import (
-	"SaxsSpot.ScatteringCalculationWorker/internal/config"
-	"SaxsSpot.ScatteringCalculationWorker/internal/handlers"
-	"SaxsSpot.ScatteringCalculationWorker/internal/models"
-	"SaxsSpot.ScatteringCalculationWorker/internal/producers"
-	pbservice "SaxsSpot.ScatteringCalculationWorker/proto/progress-tracker/api/proto/service"
 	"context"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/metadata"
 	"log"
 	"os"
 	"os/signal"
 	"sync"
 	"syscall"
+
+	"SaxsSpot.ScatteringCalculationWorker/internal/config"
+	"SaxsSpot.ScatteringCalculationWorker/internal/handlers"
+	"SaxsSpot.ScatteringCalculationWorker/internal/models"
+	"SaxsSpot.ScatteringCalculationWorker/internal/producers"
+	pbservice "SaxsSpot.ScatteringCalculationWorker/proto/progress-tracker/api/proto/service"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 )
 
 func main() {

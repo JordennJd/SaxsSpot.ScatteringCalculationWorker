@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"github.com/go-resty/resty/v2"
 	"github.com/google/uuid"
+	"log"
 	"time"
 )
 
@@ -43,7 +44,6 @@ func NewNanosystemServiceClient(options config.ClientOptions) NanosystemServiceC
 
 func (n *NanosystemServiceClientImpl) GetNanosystemCalculationParameters(nanosystemID uuid.UUID, ctx context.Context) *dtos.ResultDto[dtos.NanosystemServiceCalculationParametersDto] {
 	var result dtos.ResultDto[dtos.NanosystemServiceCalculationParametersDto]
-	//var apiError APIError TODO
 
 	resp, err := n.client.R().
 		SetContext(ctx).
@@ -53,11 +53,14 @@ func (n *NanosystemServiceClientImpl) GetNanosystemCalculationParameters(nanosys
 		Get("/nanosystem/nanosystem-calculation-parameters?nanosystemId={nanosystemId}")
 
 	if err != nil {
-		//c.logger.Error("request failed", zap.Error(err))
-		return nil
+		log.Printf("failed to receive data from nanosystem-service: %v", err)
+		result.IsSuccess = false
+		return &result
 	}
 	if err := json.Unmarshal(resp.Body(), &result); err != nil {
-		return nil
+		log.Printf("failed to marshal data from nanosystem-service: %v", err)
+		result.IsSuccess = false
+		return &result
 	}
 
 	return &result
@@ -65,7 +68,6 @@ func (n *NanosystemServiceClientImpl) GetNanosystemCalculationParameters(nanosys
 
 func (n *NanosystemServiceClientImpl) GetSphereScatteringCalculationParameters(nanosystemID uuid.UUID, ctx context.Context) *dtos.ResultDto[dtos.SphereScatteringCalculationParametersDto] {
 	var result dtos.ResultDto[dtos.SphereScatteringCalculationParametersDto]
-	//var apiError APIError TODO
 
 	resp, err := n.client.R().
 		SetContext(ctx).
@@ -75,11 +77,14 @@ func (n *NanosystemServiceClientImpl) GetSphereScatteringCalculationParameters(n
 		Get("/nanosystem/sphere-scattering-calculation-parameters?nanosystemId={nanosystemId}")
 
 	if err != nil {
-		//c.logger.Error("request failed", zap.Error(err))
-		return nil
+		log.Printf("failed to receive data from nanosystem-service: %v", err)
+		result.IsSuccess = false
+		return &result
 	}
 	if err := json.Unmarshal(resp.Body(), &result); err != nil {
-		return nil
+		log.Printf("failed to marshal data from nanosystem-service: %v", err)
+		result.IsSuccess = false
+		return &result
 	}
 
 	return &result
@@ -106,7 +111,6 @@ func (n *NanosystemServiceClientMock) GetNanosystemCalculationParameters(nanosys
 }
 
 func (n *NanosystemServiceClientMock) GetSphereScatteringCalculationParameters(nanosystemID uuid.UUID, ctx context.Context) *dtos.ResultDto[dtos.SphereScatteringCalculationParametersDto] {
-	// Создаем тестовые сферы
 	spheres := []dtos.SphereParameter{
 		{
 			Sphere:     dtos.Sphere{Radius: 10.0, X: 0.0, Y: 0.0, Z: 0.0},
@@ -123,7 +127,7 @@ func (n *NanosystemServiceClientMock) GetSphereScatteringCalculationParameters(n
 	result := &dtos.SphereScatteringCalculationParametersDto{
 		GlobalSize:         1000.0,
 		Spheres:            spheres,
-		SqrVolumeOfSpheres: 18325.96, // Примерное значение
+		SqrVolumeOfSpheres: 18325.96,
 	}
 
 	return &dtos.ResultDto[dtos.SphereScatteringCalculationParametersDto]{
