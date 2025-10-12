@@ -99,7 +99,7 @@ func CalculateScatteringHandler(config *config.KafkaOptions, tracker pbservice.J
 			}
 		}
 
-		if err := r.CommitMessages(context, m); err != nil {
+		if err := r.CommitMessages(context, m); err != nil { //TODO anyway commit during error, need fix it
 			fmt.Printf("failed to commit message: %v\n", err)
 		}
 		log.Println("message proceed", string(m.Key), "at ", m.Topic)
