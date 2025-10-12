@@ -13,6 +13,12 @@ services:
       KAFKA_BROKER_ID: 0
       KAFKA_LOG_DIRS: /tmp/kafka-logs
 
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: 50
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+
       # Kraft Configuration
       KAFKA_KRAFT_CLUSTER_ID: 'MzI5N2ViNTUtN2U2Zi0wMDAwLThiOWItNDU0ZTRkODI4MWU5'
       KAFKA_NODE_ID: 0
@@ -41,11 +47,13 @@ services:
         condition: service_healthy
     environment:
       KAFKA_BROKER: 'kafka:29092'
-      TOPICS: 'scattering.parallelepiped.calculate:1:1, scattering.parallelepiped.calculate.result:1:1'
+      TOPICS: 'scattering.parallelepiped.calculate:1:1,scattering.parallelepiped.calculate.result:1:1'
+      CONSUMER_GROUP: 'scattering-calculation'
     command: >
       bash -c "
         echo 'Waiting for Kafka to be ready...';
         until /opt/kafka/bin/kafka-topics.sh --bootstrap-server $${KAFKA_BROKER} --list; do sleep 1; done;
+      
         echo 'Creating topics...';
         IFS=',' read -ra TOPIC_ARRAY <<< \"$${TOPICS}\";
         for topic in \"$${TOPIC_ARRAY[@]}\"; do
@@ -58,7 +66,23 @@ services:
             --if-not-exists;
           echo \"Created topic $${TOPIC_CONFIG[0]} with $${TOPIC_CONFIG[1]} partitions and $${TOPIC_CONFIG[2]} replicas\";
         done;
-        echo 'All topics created';
+      
+        echo 'Creating consumer group...';
+        # Создаем временного консюмера для создания группы
+        /opt/kafka/bin/kafka-console-consumer.sh \
+          --bootstrap-server $${KAFKA_BROKER} \
+          --topic scattering.parallelepiped.calculate \
+          --group $${CONSUMER_GROUP} \
+          --timeout-ms 5000 \
+          --max-messages 0 \
+          2>/dev/null || true;
+      
+        echo 'Checking consumer groups...';
+        /opt/kafka/bin/kafka-consumer-groups.sh \
+          --bootstrap-server $${KAFKA_BROKER} \
+          --list;
+      
+        echo 'All topics and consumer group created';
         sleep infinity;
       "
 
