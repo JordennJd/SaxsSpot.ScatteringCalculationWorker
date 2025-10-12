@@ -6,7 +6,7 @@ nanosystem-service:
   retry-count: 1
 
 kafka:
-  brokers: ["kafka:9092"]
+  brokers: ["kafka:29092"]
   group: "scattering-calculation"
   topic: "scattering.parallelepiped.calculate"
   result-topic: "scattering.parallelepiped.calculate.result"
