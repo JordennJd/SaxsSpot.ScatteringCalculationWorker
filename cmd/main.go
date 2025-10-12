@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -26,7 +27,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-
+	fmt.Println(kafka.Brokers[0])
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	tracker, err := config.GetTrackerOptions()
