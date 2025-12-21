@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -27,7 +26,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(kafka.Brokers[0])
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	tracker, err := config.GetTrackerOptions()
@@ -36,6 +34,9 @@ func main() {
 	}
 	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+tracker.Token)
 	grpcTracker := InitGrpcTracker(tracker, ctx)
+	if grpcTracker == nil {
+		log.Fatal("Failed to initialize gRPC tracker client")
+	}
 
 	results := make(chan *models.ScatteringResult)
 	defer close(results)

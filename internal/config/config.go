@@ -70,12 +70,21 @@ func GetKafkaOptions() (*KafkaOptions, error) {
 func GetTrackerOptions() (*TrackerOptions, error) {
 	config := viper.Sub("tracker")
 	if config == nil {
-		return nil, fmt.Errorf("config section 'kafka' not found")
+		return nil, fmt.Errorf("config section 'tracker' not found")
+	}
+
+	url := config.GetString("url")
+	// Remove http:// or https:// prefix from URL for gRPC
+	// gRPC addresses should be in format "host:port" without protocol
+	if len(url) > 7 && url[:7] == "http://" {
+		url = url[7:]
+	} else if len(url) > 8 && url[:8] == "https://" {
+		url = url[8:]
 	}
 
 	opts := &TrackerOptions{
 		Mock:  config.GetBool("mock"),
-		URL:   config.GetString("url"),
+		URL:   url,
 		SSL:   config.GetBool("ssl"),
 		Token: config.GetString("token"),
 	}

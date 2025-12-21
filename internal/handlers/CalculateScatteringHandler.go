@@ -69,7 +69,12 @@ func CalculateScatteringHandler(config *config.KafkaOptions, tracker pbservice.J
 	for {
 		m, err := r.FetchMessage(context)
 		if err != nil {
-			log.Panic(err)
+			if err == context.Canceled || err == context.DeadlineExceeded {
+				log.Println("Context canceled, stopping message fetch")
+				return
+			}
+			log.Printf("Error fetching message: %v", err)
+			continue
 		}
 		log.Println("received message: ", string(m.Key), "at ", m.Topic)
 
@@ -77,13 +82,33 @@ func CalculateScatteringHandler(config *config.KafkaOptions, tracker pbservice.J
 		err = json.Unmarshal(m.Value, &message)
 
 		if err != nil {
-			log.Panic(err)
+			log.Printf("Error unmarshaling message: %v", err)
+			// Try to notify tracker about the error
+			if message.RequestID != "" {
+				_, _ = tracker.CompleteJob(context, &pb.CompleteJobQuery{
+					JobId:   message.RequestID,
+					Message: wrapperspb.String(fmt.Sprintf("Failed to unmarshal message: %v", err)),
+					IsFailed: true,
+				})
+			}
+			// Commit message to avoid reprocessing
+			if err := r.CommitMessages(context, m); err != nil {
+				log.Printf("failed to commit message after unmarshal error: %v\n", err)
+			}
+			continue
 		}
 
 		_, err = tracker.StartJob(context, &pb.StartJobQuery{JobId: message.RequestID})
 		if err != nil {
-			log.Panic(err)
+			log.Printf("Error starting job %s: %v", message.RequestID, err)
+			// Don't panic, just log and continue - the job will be marked as failed later
+			// Commit message to avoid infinite retry loop
+			if err := r.CommitMessages(context, m); err != nil {
+				log.Printf("failed to commit message after StartJob error: %v\n", err)
+			}
+			continue
 		}
+		
 		if message.ParticleKind == models2.Parallelepiped {
 			select {
 			case <-context.Done():
@@ -99,8 +124,8 @@ func CalculateScatteringHandler(config *config.KafkaOptions, tracker pbservice.J
 			}
 		}
 
-		if err := r.CommitMessages(context, m); err != nil { //TODO anyway commit during error, need fix it
-			fmt.Printf("failed to commit message: %v\n", err)
+		if err := r.CommitMessages(context, m); err != nil {
+			log.Printf("failed to commit message: %v\n", err)
 		}
 		log.Println("message proceed", string(m.Key), "at ", m.Topic)
 	}
