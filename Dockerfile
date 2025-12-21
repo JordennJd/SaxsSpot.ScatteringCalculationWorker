@@ -2,12 +2,10 @@ FROM golang:latest AS builder
 
 WORKDIR /app
 
-COPY go.mod ./
-RUN go mod tidy
+COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-COPY config.yaml ./config.yaml
 
 RUN go build -o main ./cmd/
 

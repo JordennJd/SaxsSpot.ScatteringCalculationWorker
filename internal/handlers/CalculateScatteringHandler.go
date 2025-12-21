@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"SaxsSpot.ScatteringCalculationWorker/external/clients"
@@ -69,7 +70,7 @@ func CalculateScatteringHandler(config *config.KafkaOptions, tracker pbservice.J
 	for {
 		m, err := r.FetchMessage(context)
 		if err != nil {
-			if err == context.Canceled || err == context.DeadlineExceeded {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				log.Println("Context canceled, stopping message fetch")
 				return
 			}
