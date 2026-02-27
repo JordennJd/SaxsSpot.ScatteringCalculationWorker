@@ -2,7 +2,7 @@ nanosystem-service:
   use-mock: false
   base-url: http://localhost:5062/api
   api-key: TODO
-  timeout: 5
+  timeout: 3600
   retry-count: 1
 
 kafka:
