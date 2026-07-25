@@ -38,6 +38,14 @@ func PointwiseAcos(values []float64) []float64 {
 	return result
 }
 
+func VolumeFormFactor(qMag, systemSize float64) float64 {
+	qr := qMag * systemSize
+	if qr == 0 {
+		return 1.0 / 3.0
+	}
+	return (math.Sin(qr) - qr*math.Cos(qr)) / math.Pow(qr, 3)
+}
+
 func SpFactor(radius, q float64) float64 {
 	x := radius * q
 	//if math.Abs(x) < 1e-10 { // избегаем деления на ноль для малых x
