@@ -16,9 +16,10 @@ import (
 func TestCalculateParallelepipedScatteringWorkerShouldNotError(t *testing.T) {
 	t.Parallel()
 	requests := make(chan models.CalculateScatteringRequest)
+	errs := make(chan models.ScatteringError)
 	worker := workers.NewCalculateParallelepipedScatteringWorker(clients.NewNanosystemServiceClient(
 		config.ClientOptions{UseMock: true}),
-		context.Background(), requests)
+		context.Background(), requests, &errs)
 
 	go worker.Start()
 	requests <- models.CalculateScatteringRequest{

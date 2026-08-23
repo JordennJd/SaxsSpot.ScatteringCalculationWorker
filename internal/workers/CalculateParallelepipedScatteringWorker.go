@@ -128,7 +128,7 @@ func (w *CalculateParallelepipedScatteringWorker) handle(request models.Calculat
 
 					qr := math.Sqrt(qVector[0]*qVector[0]+qVector[1]*qVector[1]+qVector[2]*qVector[2]) * systemParameters.SystemSize
 					realPart = realPart - systemParameters.ParticleVolumeSum*
-						(math.Pow((3*(math.Sin(qr)-qr*math.Cos(qr))/math.Pow(qr, 3)), 2))
+						(3*(math.Sin(qr)-qr*math.Cos(qr))/math.Pow(qr, 3))
 
 					sum = sum + math.Pow(realPart, 2) + math.Pow(imaginePart, 2)
 				}
